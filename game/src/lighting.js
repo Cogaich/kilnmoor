@@ -34,6 +34,19 @@ export function createLighting(scene) {
     fireLights.push({ light: pl, seed: i * 1.7 + 0.4 });
   }
 
+  // v2: the player's own lantern — a dedicated warm light that follows the
+  // explorer at dusk/night so the avatar (and its torch) reads in the dark
+  // hero shot, plus a visible pool of light on the ground underfoot.
+  const lantern = new THREE.PointLight(0xffb942, 0, 15, 1.6);
+  lantern.castShadow = false;
+  scene.add(lantern);
+  const lanternPool = new THREE.Mesh(
+    new THREE.CircleGeometry(3.4, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffb942, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  lanternPool.rotation.x = -Math.PI / 2;
+  scene.add(lanternPool);
+
   let flickerT = 0;
 
   function update(dayTime, weather, state) {
@@ -83,6 +96,15 @@ export function createLighting(scene) {
       fl.light.position.set(src.x, src.y, src.z);
       fl.light.intensity = src.intensity * flick * (0.35 + dark * 0.65 + 0.35);
     }
+
+    // The lantern: off by day, warming up at dusk, full at night.
+    const lanternFlick = 0.92 + 0.08 * Math.sin(flickerT * 7.3) * Math.sin(flickerT * 4.1);
+    const px2 = state.player.pos.x, pz2 = state.player.pos.z;
+    const py2 = state.world.heightAt(px2, pz2);
+    lantern.position.set(px2, py2 + 1.8, pz2);
+    lantern.intensity = dark * 2.4 * lanternFlick;
+    lanternPool.position.set(px2, py2 + 0.08, pz2);
+    lanternPool.material.opacity = dark * 0.17 * lanternFlick;
   }
 
   return { sun, hemi, ambient, update };

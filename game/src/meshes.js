@@ -277,6 +277,33 @@ export function buildWisp() {
   return g;
 }
 
+/** Moor grass tuft: small ochre/moss spikes. Decor only, no collision. */
+export function buildTuft() {
+  const g = new THREE.Group();
+  const cols = [0xb08d3e, 0x8a7a3a, 0x6a8d52];
+  for (let i = 0; i < 5; i += 1) {
+    const h = 0.35 + Math.random() * 0.3;
+    const spike = cone(0.05, h, 4, cols[i % 3], (Math.random() - 0.5) * 0.3, h / 2, (Math.random() - 0.5) * 0.3);
+    spike.rotation.z = (Math.random() - 0.5) * 0.5;
+    g.add(spike);
+  }
+  g.userData = { mats: [] };
+  g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
+  return g;
+}
+
+/** Bog mushroom: pale stem, amber cap. Decor only, no collision. */
+export function buildMushroom() {
+  const g = new THREE.Group();
+  const stem = cyl(0.06, 0.09, 0.3, 6, 0xd9c9a8, 0, 0.15, 0);
+  const cap = sph(0.2, 0xd97706, 0, 0.34, 0, 1, 0.55, 1);
+  const dot = sph(0.05, 0xf5f1e8, 0.08, 0.42, 0.1, 1, 0.5, 1);
+  g.add(stem, cap, dot);
+  g.userData = { mats: [] };
+  g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
+  return g;
+}
+
 /** Small magnetic pickup: a 3D item that bobs and arcs toward the player. */
 export function buildPickup(kind) {
   const g = new THREE.Group();

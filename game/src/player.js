@@ -6,6 +6,7 @@ import { buildPlayer, buildTool } from './meshes.js';
 
 export function createPlayer(scene, state) {
   const mesh = buildPlayer();
+  mesh.scale.setScalar(CONFIG.actorScale.player); // v2: 1.3x, reads at a glance
   scene.add(mesh);
   const pos = mesh.position;
   pos.set(0, 0, 4);

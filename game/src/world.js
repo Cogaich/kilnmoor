@@ -4,7 +4,7 @@
 
 import { CONFIG, NODES } from './config.js';
 import { mulberry32, makeFbm } from './random.js';
-import { buildBirch, buildBasalt, buildVent, buildShrub, buildPickup } from './meshes.js';
+import { buildBirch, buildBasalt, buildVent, buildShrub, buildPickup, buildTuft, buildMushroom } from './meshes.js';
 
 const BUILDERS = { birch: buildBirch, basalt: buildBasalt, vent: buildVent, shrub: buildShrub };
 const NODE_RADIUS = { birch: 0.9, basalt: 1.1, vent: 1.0, shrub: 0.7 };
@@ -100,6 +100,38 @@ export function createWorld(scene, seed) {
   scatter('basalt', 12, 6, R - 4);
   scatter('vent', 9, 8, R - 6);
   scatter('shrub', 14, 5, R - 4);
+  // v2: denser world around the starter camp (anchor at CONFIG.campX/Z) so
+  // every shot reads as a lived-in moor, not an empty field.
+  scatter('birch', 7, 5.5, 16);
+  scatter('basalt', 5, 5.5, 16);
+  scatter('vent', 3, 6, 15);
+  scatter('shrub', 7, 5, 15);
+
+  // --- decor: grass tufts + mushrooms near camp, no collision, no gameplay ---
+  const decor = [];
+  function scatterDecor(builder, count, minR, maxR) {
+    let placed = 0, guard = 0;
+    while (placed < count && guard < count * 30) {
+      guard += 1;
+      const a = rng() * Math.PI * 2, d = minR + rng() * (maxR - minR);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (Math.hypot(x - CONFIG.campX, z - CONFIG.campZ) < 2.2) continue; // keep the camp floor clear
+      if (Math.hypot(x, z) < 4.5) continue;                               // keep spawn feet clear
+      let ok = true;
+      for (const n of nodes) if (Math.hypot(n.x - x, n.z - z) < 1.4) { ok = false; break; }
+      if (!ok) continue;
+      const m = builder();
+      m.position.set(x, heightAt(x, z), z);
+      m.rotation.y = rng() * Math.PI * 2;
+      const s = 0.8 + rng() * 0.5;
+      m.scale.setScalar(s);
+      scene.add(m);
+      decor.push(m);
+      placed += 1;
+    }
+  }
+  scatterDecor(buildTuft, 26, 4.5, 18);
+  scatterDecor(buildMushroom, 10, 5, 17);
 
   // --- pickups ---
   const pickups = [];

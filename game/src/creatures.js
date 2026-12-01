@@ -3,10 +3,12 @@
 // Mirestalker circles the light and darts in; Basalt Hulk telegraphs a slam;
 // Gloomwisp drifts to lit hearths and drains their fire.
 
-import { CREATURES, waveForNight } from './config.js';
+import { CREATURES, CONFIG, waveForNight } from './config.js';
 import { buildMirestalker, buildHulk, buildWisp } from './meshes.js';
 
 const BUILDERS = { stalker: buildMirestalker, hulk: buildHulk, wisp: buildWisp };
+// HP-bar height above the creature's feet (scaled models are taller).
+const BAR_HEIGHT = { stalker: 1.6, hulk: 3.1, wisp: 2.5 };
 
 export function createCreatures(scene, state) {
   const list = [];
@@ -14,6 +16,7 @@ export function createCreatures(scene, state) {
 
   function spawn(kind, x, z) {
     const mesh = BUILDERS[kind]();
+    mesh.scale.setScalar(CONFIG.actorScale[kind]); // v2: bigger threat, reads in frame
     mesh.position.set(x, state.world.heightAt(x, z), z);
     scene.add(mesh);
     const bar = document.createElement('div');
@@ -212,7 +215,7 @@ export function createCreatures(scene, state) {
         c.bar.style.display = show ? 'block' : 'none';
         if (show) {
           c.bar.querySelector('.hpfill').style.width = `${Math.max(0, (c.hp / c.maxHp) * 100)}%`;
-          c.bar.dataset.x = c.pos.x; c.bar.dataset.y = c.pos.y + 2.2; c.bar.dataset.z = c.pos.z;
+          c.bar.dataset.x = c.pos.x; c.bar.dataset.y = c.pos.y + BAR_HEIGHT[c.kind]; c.bar.dataset.z = c.pos.z;
         }
       }
     }

@@ -66,6 +66,9 @@ state.hud = createHUD(state, {
   restart: () => resetGame(true),
 });
 state.world.setStructures(state.structures);
+// v2: the game opens on a half-built camp (hearth + 2 stakes, one still
+// mid-construction) so the camp is the visual anchor from the first frame.
+state.building.placeStarterCamp();
 
 // --- input ---
 const input = {
@@ -118,6 +121,7 @@ function resetGame(playNow) {
   for (const s of state.structures) scene.remove(s.mesh);
   state.structures.length = 0;
   state.world.setStructures(state.structures);
+  state.building.placeStarterCamp(); // the camp is the world's starting state
   for (const p of state.world.pickups) scene.remove(p.mesh);
   state.world.pickups.length = 0;
   for (const n of state.world.nodes) {

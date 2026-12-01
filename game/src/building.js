@@ -53,27 +53,66 @@ export function createBuilding(scene, state) {
     return true;
   }
 
-  function place(kind, x, z) {
+  function placeAt(kind, x, z, opts = {}) {
     const def = BUILDINGS[kind];
-    if (!state.inventory.spend(def.cost)) { state.hud.toast('Not enough materials'); return false; }
-    const mesh = BUILDERS[kind]();
+    if (!opts.free && !state.inventory.spend(def.cost)) { state.hud.toast('Not enough materials'); return false; }
+    let mesh = BUILDERS[kind]();
+    if (opts.underConstruction) {
+      // Half-built: the stake itself squashed to ~half height, with the
+      // timber logs + plank stack waiting beside it.
+      const inner = mesh;
+      inner.scale.y = 0.55;
+      const wrap = new THREE.Group();
+      wrap.add(inner);
+      const logMat = new THREE.MeshLambertMaterial({ color: 0xc98a4b, flatShading: true });
+      for (const [lx, lz, rz] of [[0.55, 0.35, 1.25], [-0.5, -0.3, 1.45]]) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6), logMat);
+        log.position.set(lx, 0.09, lz); log.rotation.z = rz; log.rotation.y = 0.6;
+        log.castShadow = true; wrap.add(log);
+      }
+      const plankMat = new THREE.MeshLambertMaterial({ color: 0x8a6a42, flatShading: true });
+      for (let i = 0; i < 3; i += 1) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.12), plankMat);
+        plank.position.set(0.35, 0.04 + i * 0.07, -0.45);
+        plank.rotation.y = (i - 1) * 0.25; plank.castShadow = true; wrap.add(plank);
+      }
+      mesh = wrap;
+    }
     mesh.position.set(x, state.world.heightAt(x, z), z);
     scene.add(mesh);
     const s = {
       kind, x, z, mesh,
-      hp: def.hp, maxHp: def.hp,
+      hp: opts.underConstruction ? Math.round(def.hp / 2) : def.hp,
+      maxHp: def.hp,
       radius: RADIUS[kind],
       lit: kind === 'hearth' || kind === 'brazier' || kind === 'cairn',
       fuel: kind === 'hearth' ? 30 : kind === 'brazier' ? 20 : 0,
       maxFuel: kind === 'hearth' ? 30 : kind === 'brazier' ? 20 : 0,
+      underConstruction: !!opts.underConstruction,
     };
     structures.push(s);
     state.world.setStructures(structures);
-    state.stats.built += 1;
-    state.audio.build();
-    state.effects.burst(x, 0.8, z, 0xc88a4b, 12, 4);
-    if (!state.staging) state.effects.popup(`${def.name} built`, x, 2.2, z, '#e8a34c');
+    if (!opts.silent) {
+      state.stats.built += 1;
+      state.audio.build();
+      state.effects.burst(x, 0.8, z, 0xc88a4b, 12, 4);
+      if (!state.staging) state.effects.popup(`${def.name} built`, x, 2.2, z, '#e8a34c');
+    }
     return true;
+  }
+
+  function place(kind, x, z) {
+    return placeAt(kind, x, z);
+  }
+
+  /** The half-built camp the game opens on: a lit hearth + 2 stakes, one
+   *  still mid-construction. Free + silent: it is the world's starting
+   *  state, not a player craft. Positions are the canonical camp. */
+  function placeStarterCamp() {
+    const cx = CONFIG.campX, cz = CONFIG.campZ;
+    placeAt('hearth', cx, cz, { free: true, silent: true });
+    placeAt('stake', cx - 4, cz + 5, { free: true, silent: true });
+    placeAt('stake', cx + 2, cz + 4, { free: true, silent: true, underConstruction: true });
   }
 
   /** Feed a hearth/brazier 1 Resin from the inventory (F near it). */
@@ -143,5 +182,5 @@ export function createBuilding(scene, state) {
     }
   }
 
-  return { structures, setBuildMode, cycleSelection, place, refuel, damageStructure, update, get buildMode() { return buildMode; }, get selected() { return selected; } };
+  return { structures, setBuildMode, cycleSelection, place, placeAt, placeStarterCamp, refuel, damageStructure, update, get buildMode() { return buildMode; }, get selected() { return selected; } };
 }

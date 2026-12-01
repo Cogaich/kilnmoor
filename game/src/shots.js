@@ -3,6 +3,8 @@
 // a fresh reset, so the frame is what the game truly looks like, and the
 // same seed always gives the same frame. The cover is the night combat shot.
 
+import { CONFIG } from './config.js';
+
 function resetDynamic(game) {
   // Clear creatures (mesh + HP bar + list entry).
   for (const c of [...game.creatures.list]) {
@@ -43,23 +45,18 @@ function setInv(game, items) {
   game.inventory.select(0);
 }
 
-function hearthAt(game, x, z, fuel = 30) {
-  game.building.place('hearth', x, z);
-  const s = game.structures[game.structures.length - 1];
-  if (s) { s.fuel = fuel; s.lit = true; }
-  return s;
-}
 function brazierAt(game, x, z) {
   game.building.place('brazier', x, z);
   const s = game.structures[game.structures.length - 1];
   if (s) { s.fuel = 20; s.lit = true; }
   return s;
 }
-function stakeAt(game, x, z) { game.building.place('stake', x, z); }
-
 export function stageShot(name, game) {
   game.staging = true;
   resetDynamic(game);
+  // v2: every shot opens on the half-built starter camp (hearth + 2 stakes,
+  // one mid-construction) so the camp anchors all four frames.
+  game.building.placeStarterCamp();
   const pl = game.player;
   // Pre-stock so every staged build is affordable, then setInv fixes the
   // exact final inventory per shot.
@@ -76,11 +73,8 @@ export function stageShot(name, game) {
     pl.pos.set(0, 0, 3);
     pl.hp = 72; pl.hunger = 58;
     pl.equip('hatchet');
-    hearthAt(game, 2.5, 0.5);
     brazierAt(game, -4, -2);
     brazierAt(game, 5, -3.5);
-    stakeAt(game, -1.5, 5.5);
-    stakeAt(game, 4.5, 4.5);
     const stalker = game.creatures.spawn('stalker', 6.5, 7.5);
     stalker.attackCd = 0.4;
     const hulk = game.creatures.spawn('hulk', -7, 5.5);
@@ -91,7 +85,8 @@ export function stageShot(name, game) {
     game.world.spawnPickup('resin', -2.5, 4, 1);
     game.effects.popup('-18', 6.5, 2.0, 7.5, '#ff6a5a');
     game.effects.burst(6.5, 1.2, 7.5, 0x22d3ee, 8, 3.5);
-    setInv(game, { timber: 8, flint: 5, resin: 4, berry: 6, hatchet: 1 });
+    // Partly spent: the camp already ate timber + flint.
+    setInv(game, { timber: 6, flint: 3, resin: 4, berry: 6, hatchet: 1 });
     game.inventory.select(4);
   } else if (name === 'day') {
     // Bright misty daylight: chopping a birch, +Timber popup, HUD full.
@@ -102,7 +97,10 @@ export function stageShot(name, game) {
     pl.hp = 100; pl.hunger = 85;
     pl.equip('hatchet');
     pl.swingT = 0.7;
-    const birch = game.world.nodes.find((n) => n.kind === 'birch' && n.alive);
+    // Chop the birch nearest the camp so the camp stays in frame.
+    const birch = game.world.nodes
+      .filter((n) => n.kind === 'birch' && n.alive)
+      .sort((a, b) => Math.hypot(a.x - CONFIG.campX, a.z - CONFIG.campZ) - Math.hypot(b.x - CONFIG.campX, b.z - CONFIG.campZ))[0];
     if (birch) {
       pl.pos.set(birch.x - 2.2, 0, birch.z + 1.2);
       pl.facing = Math.atan2(birch.x - pl.pos.x, birch.z - pl.pos.z);
@@ -121,9 +119,6 @@ export function stageShot(name, game) {
     pl.pos.set(0, 0, 3);
     pl.hp = 94; pl.hunger = 71;
     pl.equip('hands');
-    hearthAt(game, 2.5, 0.5);
-    stakeAt(game, -1.5, 5.5);
-    stakeAt(game, 4.5, 4.5);
     brazierAt(game, -4, -2);
     game.building.setBuildMode(true, 'brazier');
     game.creatures.spawn('wisp', 8, -5);
@@ -137,12 +132,12 @@ export function stageShot(name, game) {
     pl.pos.set(0, 0, 3);
     pl.hp = 88; pl.hunger = 40;
     pl.equip('torch');
-    hearthAt(game, 1.5, 0.8);
     brazierAt(game, -4.5, -1.5);
     game.creatures.spawn('stalker', 11, -7);
     game.creatures.spawn('stalker', -10, 8);
-    game.effects.popup('Cooked!', 1.5, 2.0, 0.8, '#f5b942');
-    game.effects.burst(1.5, 1.2, 0.8, 0xff8a2f, 8, 3);
+    // "Cooked!" over the camp hearth (CONFIG.campX/Z).
+    game.effects.popup('Cooked!', CONFIG.campX, 2.0, CONFIG.campZ, '#f5b942');
+    game.effects.burst(CONFIG.campX, 1.2, CONFIG.campZ, 0xff8a2f, 8, 3);
     setInv(game, { timber: 2, resin: 2, berry: 2, roasted: 2, torch: 1 });
     game.inventory.select(4);
   } else {

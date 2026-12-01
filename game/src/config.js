@@ -4,6 +4,10 @@
 
 export const CONFIG = {
   worldRadius: 46,            // playable moor is a disc of this radius
+  campX: 2.5,                 // starter camp anchor (hearth) — shots + world cluster here
+  campZ: 0.5,
+  cameraDist: 12,             // top-down rig distance (v2: 13.5 live / 21 staged -> 12 both)
+  actorScale: { player: 1.3, stalker: 1.3, hulk: 1.4, wisp: 1.2 }, // v2 readability
   dayLength: 240,             // seconds for a full dawn->day->dusk->night cycle
   dawnStart: 0.0,             // dayTime 0.00-0.20 dawn
   dayStart: 0.2,              // 0.20-0.45 day
@@ -12,7 +16,7 @@ export const CONFIG = {
   nightEnd: 0.92,             // 0.92-1.00 pre-dawn
   playerSpeed: 7.2,
   playerSprintMult: 1.55,
-  playerRadius: 0.55,
+  playerRadius: 0.7,          // v2: 0.55 -> 0.7 (player mesh is 1.3x now)
   attackRange: 2.6,
   attackArc: 1.9,             // radians of the swing arc
   attackCooldown: 0.42,
