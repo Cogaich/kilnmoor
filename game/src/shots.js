@@ -1,0 +1,160 @@
+// KILNMOOR — staged screenshot scenes behind ?shot=night|day|dusk|cook.
+// Each one builds a real game state (real rules, real HUD, real light) from
+// a fresh reset, so the frame is what the game truly looks like, and the
+// same seed always gives the same frame. The cover is the night combat shot.
+
+function resetDynamic(game) {
+  // Clear creatures (mesh + HP bar + list entry).
+  for (const c of [...game.creatures.list]) {
+    game.scene.remove(c.mesh);
+    if (c.bar) c.bar.remove();
+  }
+  game.creatures.list.length = 0;
+  // Clear structures.
+  for (const s of game.structures) game.scene.remove(s.mesh);
+  game.structures.length = 0;
+  game.world.setStructures(game.structures);
+  // Clear pickups.
+  for (const p of game.world.pickups) game.scene.remove(p.mesh);
+  game.world.pickups.length = 0;
+  // Restore nodes.
+  for (const n of game.world.nodes) {
+    n.alive = true; n.hp = n.maxHp; n.respawn = 0; n.mesh.visible = true; n.mesh.scale.setScalar(1);
+  }
+  // Reset player + inventory + stats.
+  const pl = game.player;
+  pl.pos.set(0, 0, 4);
+  pl.hp = 100; pl.hunger = 90; pl.warmth = 1;
+  pl.equip('hands');
+  pl.attackCd = 0; pl.iframes = 0; pl.swingT = 0;
+  for (const s of game.inventory.slots) { s.id = null; s.count = 0; }
+  game.inventory.select(0);
+  game.stats.gathered = {}; game.stats.built = 0; game.stats.kills = 0; game.stats.cooked = 0;
+  game.weather.setKind('clear');
+  game.building.setBuildMode(false);
+  game.screen = 'play';
+  game.hitStop = 0; game.shake = 0;
+}
+
+/** Set the inventory to exactly these items (clears the pre-stock first). */
+function setInv(game, items) {
+  for (const s of game.inventory.slots) { s.id = null; s.count = 0; }
+  for (const [id, n] of Object.entries(items)) game.inventory.add(id, n);
+  game.inventory.select(0);
+}
+
+function hearthAt(game, x, z, fuel = 30) {
+  game.building.place('hearth', x, z);
+  const s = game.structures[game.structures.length - 1];
+  if (s) { s.fuel = fuel; s.lit = true; }
+  return s;
+}
+function brazierAt(game, x, z) {
+  game.building.place('brazier', x, z);
+  const s = game.structures[game.structures.length - 1];
+  if (s) { s.fuel = 20; s.lit = true; }
+  return s;
+}
+function stakeAt(game, x, z) { game.building.place('stake', x, z); }
+
+export function stageShot(name, game) {
+  game.staging = true;
+  resetDynamic(game);
+  const pl = game.player;
+  // Pre-stock so every staged build is affordable, then setInv fixes the
+  // exact final inventory per shot.
+  game.inventory.add('timber', 60);
+  game.inventory.add('flint', 50);
+  game.inventory.add('resin', 40);
+  game.inventory.add('berry', 20);
+
+  if (name === 'night') {
+    // HERO: deep indigo stormy night, hearth light pool, creatures engaging.
+    game.dayTime = 0.74;
+    game.night = 2;
+    game.weather.setKind('drizzle');
+    pl.pos.set(0, 0, 3);
+    pl.hp = 72; pl.hunger = 58;
+    pl.equip('hatchet');
+    hearthAt(game, 2.5, 0.5);
+    brazierAt(game, -4, -2);
+    brazierAt(game, 5, -3.5);
+    stakeAt(game, -1.5, 5.5);
+    stakeAt(game, 4.5, 4.5);
+    const stalker = game.creatures.spawn('stalker', 6.5, 7.5);
+    stalker.attackCd = 0.4;
+    const hulk = game.creatures.spawn('hulk', -7, 5.5);
+    hulk.state = 'telegraph'; hulk.t = 0.55;
+    game.effects.ring(-5.2, 6.8, game.world.heightAt(-5.2, 6.8), 0xff5a2f, 3.2, 1.0);
+    game.creatures.spawn('wisp', 3, -6);
+    game.world.spawnPickup('timber', 1.5, 5, 1);
+    game.world.spawnPickup('resin', -2.5, 4, 1);
+    game.effects.popup('-18', 6.5, 2.0, 7.5, '#ff6a5a');
+    game.effects.burst(6.5, 1.2, 7.5, 0x22d3ee, 8, 3.5);
+    setInv(game, { timber: 8, flint: 5, resin: 4, berry: 6, hatchet: 1 });
+    game.inventory.select(4);
+  } else if (name === 'day') {
+    // Bright misty daylight: chopping a birch, +Timber popup, HUD full.
+    game.dayTime = 0.3;
+    game.night = 1;
+    game.weather.setKind('clear');
+    pl.pos.set(0, 0, 3);
+    pl.hp = 100; pl.hunger = 85;
+    pl.equip('hatchet');
+    pl.swingT = 0.7;
+    const birch = game.world.nodes.find((n) => n.kind === 'birch' && n.alive);
+    if (birch) {
+      pl.pos.set(birch.x - 2.2, 0, birch.z + 1.2);
+      pl.facing = Math.atan2(birch.x - pl.pos.x, birch.z - pl.pos.z);
+      game.effects.burst(birch.x, 1.4, birch.z, 0xc98a4b, 10, 4);
+      game.effects.popup('+2 Timber', birch.x, 2.2, birch.z, '#e8d9a8');
+    }
+    game.world.spawnPickup('timber', 1.2, 5.2, 1);
+    game.world.spawnPickup('flint', -1.8, 5.8, 1);
+    setInv(game, { timber: 4, flint: 2, berry: 3, hatchet: 1 });
+    game.inventory.select(3);
+  } else if (name === 'dusk') {
+    // Golden dusk: built camp, ghost preview, craft in hand, wisp inbound.
+    game.dayTime = 0.52;
+    game.night = 1;
+    game.weather.setKind('clear');
+    pl.pos.set(0, 0, 3);
+    pl.hp = 94; pl.hunger = 71;
+    pl.equip('hands');
+    hearthAt(game, 2.5, 0.5);
+    stakeAt(game, -1.5, 5.5);
+    stakeAt(game, 4.5, 4.5);
+    brazierAt(game, -4, -2);
+    game.building.setBuildMode(true, 'brazier');
+    game.creatures.spawn('wisp', 8, -5);
+    game.world.spawnPickup('resin', 1.5, 5, 1);
+    setInv(game, { timber: 7, flint: 4, resin: 3, berry: 5 });
+  } else if (name === 'cook') {
+    // Night at the hearth: cooking berries, torch lit, threat at the edge.
+    game.dayTime = 0.7;
+    game.night = 2;
+    game.weather.setKind('clear');
+    pl.pos.set(0, 0, 3);
+    pl.hp = 88; pl.hunger = 40;
+    pl.equip('torch');
+    hearthAt(game, 1.5, 0.8);
+    brazierAt(game, -4.5, -1.5);
+    game.creatures.spawn('stalker', 11, -7);
+    game.creatures.spawn('stalker', -10, 8);
+    game.effects.popup('Cooked!', 1.5, 2.0, 0.8, '#f5b942');
+    game.effects.burst(1.5, 1.2, 0.8, 0xff8a2f, 8, 3);
+    setInv(game, { timber: 2, resin: 2, berry: 2, roasted: 2, torch: 1 });
+    game.inventory.select(4);
+  } else {
+    return stageShot('day', game);
+  }
+
+  // Let the light, fog and HUD settle on the staged state, then frame it.
+  game.lighting.update(game.dayTime, game.weather, game);
+  game.camera.snapToPlayer(game);
+  game.hud.update(0.016);
+  game.hud.updateChevrons(game.camera.camera);
+  game.creatures.projectBars(game.camera.camera);
+  game.staging = false;
+  return { screen: 'play' };
+}

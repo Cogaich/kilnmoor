@@ -1,0 +1,147 @@
+// KILNMOOR — building: ghost placement preview, validation, construction,
+// hearth fuel and safe-light aura. One job: turning gathered resources into
+// a camp that survives the night.
+
+import { BUILDINGS, CONFIG } from './config.js';
+import { buildHearth, buildStake, buildBrazier, buildCairn } from './meshes.js';
+
+const BUILDERS = { hearth: buildHearth, stake: buildStake, brazier: buildBrazier, cairn: buildCairn };
+const RADIUS = { hearth: 1.4, stake: 0.9, brazier: 0.8, cairn: 1.0 };
+const ORDER = ['hearth', 'stake', 'brazier', 'cairn'];
+
+export function createBuilding(scene, state) {
+  const structures = state.structures;
+  let buildMode = false;
+  let selected = 'hearth';
+  let ghost = null;
+  let ghostMat = null;
+  let ghostValid = false;
+  let ghostPos = { x: 0, z: 0 };
+
+  function makeGhost(kind) {
+    if (ghost) { scene.remove(ghost); ghost = null; }
+    ghost = BUILDERS[kind]();
+    ghostMat = new THREE.MeshLambertMaterial({ color: 0x3ddc5a, transparent: true, opacity: 0.55, depthWrite: false });
+    ghost.traverse((o) => { if (o.isMesh) o.material = ghostMat; });
+    ghost.visible = false;
+    scene.add(ghost);
+  }
+  makeGhost(selected);
+
+  function setBuildMode(on, kind) {
+    buildMode = on;
+    if (kind) { selected = kind; makeGhost(kind); }
+    if (ghost) ghost.visible = on;
+    state.hud.setBuildMode(on, selected);
+  }
+  function cycleSelection(dir) {
+    const i = ORDER.indexOf(selected);
+    selected = ORDER[(i + dir + ORDER.length) % ORDER.length];
+    makeGhost(selected);
+    state.hud.setBuildMode(true, selected);
+  }
+
+  function placementValid(x, z) {
+    if (Math.hypot(x, z) > CONFIG.worldRadius - 2) return false;
+    if (Math.hypot(x - state.player.pos.x, z - state.player.pos.z) < 2.2) return false;
+    for (const n of state.world.nodes) {
+      if (n.alive && Math.hypot(n.x - x, n.z - z) < 2.4) return false;
+    }
+    for (const s of structures) {
+      if (Math.hypot(s.x - x, s.z - z) < 2.6) return false;
+    }
+    return true;
+  }
+
+  function place(kind, x, z) {
+    const def = BUILDINGS[kind];
+    if (!state.inventory.spend(def.cost)) { state.hud.toast('Not enough materials'); return false; }
+    const mesh = BUILDERS[kind]();
+    mesh.position.set(x, state.world.heightAt(x, z), z);
+    scene.add(mesh);
+    const s = {
+      kind, x, z, mesh,
+      hp: def.hp, maxHp: def.hp,
+      radius: RADIUS[kind],
+      lit: kind === 'hearth' || kind === 'brazier' || kind === 'cairn',
+      fuel: kind === 'hearth' ? 30 : kind === 'brazier' ? 20 : 0,
+      maxFuel: kind === 'hearth' ? 30 : kind === 'brazier' ? 20 : 0,
+    };
+    structures.push(s);
+    state.world.setStructures(structures);
+    state.stats.built += 1;
+    state.audio.build();
+    state.effects.burst(x, 0.8, z, 0xc88a4b, 12, 4);
+    if (!state.staging) state.effects.popup(`${def.name} built`, x, 2.2, z, '#e8a34c');
+    return true;
+  }
+
+  /** Feed a hearth/brazier 1 Resin from the inventory (F near it). */
+  function refuel() {
+    let best = null, bestD = 4;
+    for (const s of structures) {
+      if ((s.kind !== 'hearth' && s.kind !== 'brazier') || !s.maxFuel) continue;
+      const d = Math.hypot(s.x - state.player.pos.x, s.z - state.player.pos.z);
+      if (d < bestD) { bestD = d; best = s; }
+    }
+    if (!best) return false;
+    if (!state.inventory.remove('resin', 1)) { state.hud.toast('No Resin to burn'); return false; }
+    best.fuel = Math.min(best.maxFuel, best.fuel + 12);
+    best.lit = true;
+    state.audio.chime();
+    state.effects.embers(best.x, state.world.heightAt(best.x, best.z) + 1, best.z, 10);
+    return true;
+  }
+
+  function damageStructure(s, amount) {
+    s.hp -= amount;
+    state.effects.flash(s.mesh);
+    if (s.hp <= 0) {
+      scene.remove(s.mesh);
+      const i = structures.indexOf(s);
+      if (i >= 0) structures.splice(i, 1);
+      state.world.setStructures(structures);
+      state.effects.burst(s.x, 1, s.z, 0x5a6470, 14, 5);
+      state.effects.popup(`${BUILDINGS[s.kind].name} destroyed`, s.x, 2, s.z, '#ff6a5a');
+      state.audio.thud();
+    }
+  }
+
+  function update(dt, input, game) {
+    // Burn fuel; a hearth with no fuel goes dark.
+    for (const s of structures) {
+      if (!s.maxFuel) continue;
+      if (s.lit) {
+        s.fuel -= (BUILDINGS[s.kind].fuelPerSec || 0.1) * dt;
+        if (s.fuel <= 0) { s.fuel = 0; s.lit = false; game.hud.toast(`${BUILDINGS[s.kind].name} burned out — press F with Resin to refuel`); }
+      }
+      // Fire flicker on the mesh.
+      if (s.mesh.userData.fire) {
+        s.mesh.userData.fire.scale.y = 1 + Math.sin(game.time * 9 + s.x) * 0.12;
+        s.mesh.userData.fireIn.scale.y = 1 + Math.sin(game.time * 12 + s.z) * 0.18;
+      }
+    }
+    // Build-mode keys.
+    if (input.consume('KeyB')) setBuildMode(!buildMode);
+    if (buildMode && input.consume('KeyQ')) cycleSelection(-1);
+    if (buildMode && input.consume('KeyR')) cycleSelection(1);
+    if (input.consume('KeyF')) refuel();
+
+    if (!buildMode) { if (ghost) ghost.visible = false; return; }
+    // Ghost follows the mouse, snapped to a half-unit grid.
+    const aim = game.camera.worldFromScreen(input.mouse.x, input.mouse.y);
+    if (!aim) return;
+    ghostPos.x = Math.round(aim.x * 2) / 2;
+    ghostPos.z = Math.round(aim.z * 2) / 2;
+    ghost.position.set(ghostPos.x, game.world.heightAt(ghostPos.x, ghostPos.z), ghostPos.z);
+    ghost.visible = true;
+    ghostValid = placementValid(ghostPos.x, ghostPos.z) && state.inventory.has(BUILDINGS[selected].cost);
+    ghostMat.color.setHex(ghostValid ? 0x3ddc5a : 0xdc3d3d);
+    if (input.mouseClicked) {
+      if (ghostValid) place(selected, ghostPos.x, ghostPos.z);
+      else state.hud.toast('Cannot build here');
+    }
+  }
+
+  return { structures, setBuildMode, cycleSelection, place, refuel, damageStructure, update, get buildMode() { return buildMode; }, get selected() { return selected; } };
+}

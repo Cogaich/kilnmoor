@@ -1,0 +1,79 @@
+/* KILNMOOR — basalt-and-copper HUD. Dark weathered basalt slate panels,
+   hammered copper/brass borders, carved serif titles, clean geometric text. */
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: #10141a; }
+#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #e8dcc8; z-index: 5; }
+#hud button { pointer-events: auto; font-family: inherit; }
+
+/* --- vitals (top-left) --- */
+#top-left { position: absolute; top: 14px; left: 14px; width: 272px; }
+.vital { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+.vlabel { flex: 0 0 58px; font-size: 10px; letter-spacing: 0.14em; color: #c8b890; font-weight: 700; }
+.bar { flex: 1; height: 12px; background: #171b21; border: 1px solid #c88a4b; border-radius: 2px; overflow: hidden; }
+.bar .fill { height: 100%; transition: width 0.18s ease-out; }
+.fill.hp { background: linear-gradient(90deg, #b83a2d, #e86a4a); }
+.fill.hunger { background: linear-gradient(90deg, #d97706, #f5b942); }
+.fill.warmth { background: linear-gradient(90deg, #ff8a2f, #ffd76b); }
+.vtext { flex: 0 0 80px; font-size: 10px; letter-spacing: 0.08em; color: #e8dcc8; font-weight: 600; }
+
+/* --- dial (top-right) --- */
+#top-right { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 10px; }
+#dial-canvas { width: 64px; height: 64px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
+#dial-text { text-align: right; }
+#phase-text { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 700; letter-spacing: 0.12em; color: #f5e8c8; }
+#night-text { font-size: 11px; letter-spacing: 0.14em; color: #c8b890; font-weight: 700; }
+#weather-badge { display: inline-block; margin-top: 3px; font-size: 10px; letter-spacing: 0.1em; font-weight: 700; color: #171b21; background: #c88a4b; padding: 2px 7px; border-radius: 2px; }
+#weather-badge.night { background: #7a86d8; color: #171b21; }
+#mute-btn { background: #171b21; color: #c8b890; border: 1px solid #c88a4b; border-radius: 2px; font-size: 10px; letter-spacing: 0.1em; padding: 5px 8px; cursor: pointer; }
+
+/* --- hotbar (bottom-center) --- */
+#hotbar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.slot { position: relative; width: 52px; height: 52px; background: #171b21; border: 2px solid #5a4a32; border-radius: 3px; box-shadow: 0 2px 6px rgba(0,0,0,0.55); pointer-events: auto; cursor: pointer; }
+.slot.selected { border-color: #e8a34c; box-shadow: 0 0 0 2px rgba(232,163,76,0.35), 0 2px 8px rgba(0,0,0,0.6); }
+.slot canvas { position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; }
+.slot .count { position: absolute; right: 3px; bottom: 1px; font-size: 12px; font-weight: 800; color: #f5e8c8; text-shadow: 0 1px 2px #000; }
+.slot .key { position: absolute; left: 3px; top: 1px; font-size: 9px; color: #8a7a5a; font-weight: 700; }
+
+/* --- craft / build strips --- */
+#craft-strip, #build-strip { position: absolute; background: rgba(23,27,33,0.92); border: 1px solid #c88a4b; border-radius: 3px; padding: 8px; width: 208px; box-shadow: 0 4px 14px rgba(0,0,0,0.55); }
+#craft-strip { left: 14px; top: 108px; }
+#build-strip { left: 14px; bottom: 14px; display: none; }
+#build-strip.open { display: block; }
+#craft-strip.collapsed { display: none; }
+.strip-head { font-family: Georgia, serif; font-size: 13px; letter-spacing: 0.16em; color: #e8a34c; font-weight: 700; margin-bottom: 6px; border-bottom: 1px solid #5a4a32; padding-bottom: 4px; }
+.key-hint { color: #8a7a5a; font-size: 10px; }
+.craft-btn, .build-btn { display: block; width: 100%; text-align: left; background: #232830; color: #e8dcc8; border: 1px solid #4a3a28; border-radius: 2px; padding: 5px 8px; margin-bottom: 4px; cursor: pointer; }
+.craft-btn:hover, .build-btn:hover { border-color: #e8a34c; }
+.craft-btn.disabled, .build-btn.disabled { opacity: 0.45; cursor: default; }
+.craft-btn.active, .build-btn.active { border-color: #3ddc5a; }
+.craft-btn canvas { vertical-align: middle; margin-right: 6px; }
+.craft-btn .nm, .build-btn .nm { font-size: 12px; font-weight: 700; }
+.craft-btn .cost, .build-btn .cost { display: block; font-size: 10px; color: #c8b890; }
+.craft-btn .note, .build-btn .note { display: block; font-size: 10px; color: #9a8a6a; font-style: italic; }
+
+/* --- chevrons, toast, popups, hp bars --- */
+#chevrons { position: absolute; inset: 0; }
+.chevron { position: absolute; left: 0; top: 0; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 14px solid #22d3ee; filter: drop-shadow(0 0 4px rgba(0,0,0,0.8)); display: none; }
+#toast { position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); background: rgba(23,27,33,0.94); border: 1px solid #c88a4b; color: #f5e8c8; font-size: 13px; padding: 7px 14px; border-radius: 3px; opacity: 0; transition: opacity 0.4s; white-space: nowrap; }
+#popups { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+.popup { position: absolute; left: 0; top: 0; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,0.7); white-space: nowrap; will-change: transform, opacity; }
+#hpbars { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+.hpbar { position: absolute; left: 0; top: 0; width: 44px; height: 6px; background: rgba(10,10,14,0.8); border: 1px solid #000; border-radius: 2px; display: none; }
+.hpbar .hpfill { height: 100%; background: #e84a3a; }
+
+/* --- title / game over --- */
+#title-screen, #game-over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,12,18,0.55); }
+#game-over { display: none; }
+.panel { background: #171b21; border: 2px solid #c88a4b; border-radius: 4px; padding: 34px 44px; text-align: center; max-width: 560px; box-shadow: 0 12px 40px rgba(0,0,0,0.7); pointer-events: auto; }
+.panel h1 { font-family: Georgia, "Times New Roman", serif; font-size: 54px; letter-spacing: 0.22em; color: #f5b942; margin: 0 0 6px; text-shadow: 0 3px 0 #7a4a1a, 0 6px 18px rgba(0,0,0,0.6); }
+.panel h2 { font-family: Georgia, serif; font-size: 30px; letter-spacing: 0.12em; color: #e86a4a; margin: 0 0 12px; }
+.panel .subtitle { font-family: Georgia, serif; font-style: italic; font-size: 16px; color: #d8c8a8; margin: 0 0 16px; }
+.panel .controls { text-align: left; font-size: 13px; color: #c8b890; line-height: 1.9; margin: 0 auto 18px; display: inline-block; }
+.panel .controls b { color: #f5e8c8; }
+.panel .hint { font-size: 12px; color: #9a8a6a; font-style: italic; line-height: 1.5; margin: 14px 0 0; }
+#play-btn, #restart-btn { background: #c88a4b; color: #171b21; border: none; border-radius: 3px; font-family: Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: 0.18em; padding: 12px 34px; cursor: pointer; box-shadow: 0 4px 0 #7a4a1a; }
+#play-btn:hover, #restart-btn:hover { background: #e8a34c; }
+#go-stats { font-size: 15px; color: #d8c8a8; line-height: 2; margin-bottom: 18px; }
+#go-stats b { color: #f5b942; }

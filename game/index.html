@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILNMOOR — a survival game</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game-canvas" aria-label="KILNMOOR: survive the misty moor, gather by day, build by dusk, hold the night"></canvas>
+
+<div id="hud">
+  <!-- top-left: vitals -->
+  <div id="top-left">
+    <div class="vital"><span class="vlabel">HEALTH</span><div class="bar"><div class="fill hp" id="hp-fill"></div></div><span class="vtext" id="hp-text">HEALTH 100</span></div>
+    <div class="vital"><span class="vlabel">HUNGER</span><div class="bar"><div class="fill hunger" id="hunger-fill"></div></div><span class="vtext" id="hunger-text">HUNGER 92</span></div>
+    <div class="vital"><span class="vlabel">WARMTH</span><div class="bar"><div class="fill warmth" id="warmth-fill"></div></div><span class="vtext" id="warmth-text">WARM</span></div>
+  </div>
+
+  <!-- top-right: day/night dial + weather -->
+  <div id="top-right">
+    <canvas id="dial-canvas" width="64" height="64"></canvas>
+    <div id="dial-text"><div id="phase-text">DAY</div><div id="night-text">NIGHT 1</div><div id="weather-badge">CLEAR MIST</div></div>
+    <button id="mute-btn" type="button">SOUND ON</button>
+  </div>
+
+  <!-- bottom-center: hotbar -->
+  <div id="hotbar"></div>
+
+  <!-- left: crafting -->
+  <div id="craft-strip"><div class="strip-head">CRAFT &nbsp;<span class="key-hint">C</span></div></div>
+
+  <!-- bottom-left: building -->
+  <div id="build-strip"><div class="strip-head">BUILD &nbsp;<span class="key-hint">B</span></div></div>
+
+  <div id="chevrons"></div>
+  <div id="toast"></div>
+
+  <!-- title screen -->
+  <div id="title-screen">
+    <div class="panel">
+      <h1>KILNMOOR</h1>
+      <p class="subtitle">A misty geothermal highland bog. Gather by day. Build by dusk. Hold the night.</p>
+      <div class="controls">
+        <div><b>WASD / Arrows</b> move</div>
+        <div><b>Mouse</b> aim &nbsp;·&nbsp; <b>Click / E</b> harvest &amp; attack</div>
+        <div><b>Shift</b> sprint (drains hunger) &nbsp;·&nbsp; <b>Space</b> dodge</div>
+        <div><b>1–6</b> hotbar &nbsp;·&nbsp; <b>Q</b> eat &nbsp;·&nbsp; <b>C</b> craft &nbsp;·&nbsp; <b>B</b> build &nbsp;·&nbsp; <b>F</b> refuel hearth</div>
+        <div><b>M</b> mute &nbsp;·&nbsp; <b>Esc</b> pause</div>
+      </div>
+      <button id="play-btn" type="button">PLAY</button>
+      <p class="hint">Chop Copper Birch for Timber, chip Basalt for Flint, tap Amber Vents for Resin, pick Redcap Berries. Cook at a lit Kiln Hearth. Keep the fire burning — the dark is hungry.</p>
+    </div>
+  </div>
+
+  <!-- game over -->
+  <div id="game-over">
+    <div class="panel">
+      <h2>THE MOOR CLAIMS YOU</h2>
+      <div id="go-stats"></div>
+      <button id="restart-btn" type="button">SURVIVE AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<div id="popups"></div>
+<div id="hpbars"></div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
