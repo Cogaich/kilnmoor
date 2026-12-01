@@ -57,6 +57,17 @@ export function stageShot(name, game) {
   // v2: every shot opens on the half-built starter camp (hearth + 2 stakes,
   // one mid-construction) so the camp anchors all four frames.
   game.building.placeStarterCamp();
+  // v3: the camp hearth runs at 70% fuel so its diegetic fuel arc reads as
+  // a level (not a full ring) in every shot.
+  const campHearth = game.structures.find((s) => s.kind === 'hearth');
+  if (campHearth) {
+    campHearth.fuel = 21;
+    const ud = campHearth.mesh.userData;
+    if (ud.fuelRing) {
+      ud.fuelRing.geometry.dispose();
+      ud.fuelRing.geometry = new THREE.TorusGeometry(ud.fuelRadius, ud.fuelTube, 6, 32, Math.PI * 2 * 0.7);
+    }
+  }
   const pl = game.player;
   // Pre-stock so every staged build is affordable, then setInv fixes the
   // exact final inventory per shot.
@@ -67,9 +78,12 @@ export function stageShot(name, game) {
 
   if (name === 'night') {
     // HERO: deep indigo stormy night, hearth light pool, creatures engaging.
+    // v3: panels CLOSED so the whole battlefield shines; rain + ripples at
+    // full strength; Hulk damaged so its world-space HP bar shows.
     game.dayTime = 0.74;
     game.night = 2;
     game.weather.setKind('drizzle');
+    document.getElementById('craft-strip').classList.add('collapsed');
     pl.pos.set(0, 0, 3);
     pl.hp = 72; pl.hunger = 58;
     pl.equip('hatchet');
@@ -79,20 +93,32 @@ export function stageShot(name, game) {
     stalker.attackCd = 0.4;
     const hulk = game.creatures.spawn('hulk', -7, 5.5);
     hulk.state = 'telegraph'; hulk.t = 0.55;
+    hulk.hp = 78; hulk.lastHit = 0; // damaged: HP bar shows (update never runs in staging)
+    if (hulk.bar) {
+      hulk.bar.style.display = 'block';
+      hulk.bar.querySelector('.hpfill').style.width = '71%';
+      hulk.bar.dataset.x = hulk.pos.x;
+      hulk.bar.dataset.y = hulk.pos.y + 3.1;
+      hulk.bar.dataset.z = hulk.pos.z;
+    }
     game.effects.ring(-5.2, 6.8, game.world.heightAt(-5.2, 6.8), 0xff5a2f, 3.2, 1.0);
     game.creatures.spawn('wisp', 3, -6);
     game.world.spawnPickup('timber', 1.5, 5, 1);
     game.world.spawnPickup('resin', -2.5, 4, 1);
     game.effects.popup('-18', 6.5, 2.0, 7.5, '#ff6a5a');
     game.effects.burst(6.5, 1.2, 7.5, 0x22d3ee, 8, 3.5);
+    game.effects.embers(CONFIG.campX, game.world.heightAt(CONFIG.campX, CONFIG.campZ) + 1, CONFIG.campZ, 8);
     // Partly spent: the camp already ate timber + flint.
     setInv(game, { timber: 6, flint: 3, resin: 4, berry: 6, hatchet: 1 });
     game.inventory.select(4);
   } else if (name === 'day') {
     // Bright misty daylight: chopping a birch, +Timber popup, HUD full.
+    // v3: panels CLOSED to showcase the textured moorland, tall birches and
+    // the clear explorer silhouette (HUD shows DAY 1).
     game.dayTime = 0.3;
     game.night = 1;
     game.weather.setKind('clear');
+    document.getElementById('craft-strip').classList.add('collapsed');
     pl.pos.set(0, 0, 3);
     pl.hp = 100; pl.hunger = 85;
     pl.equip('hatchet');
@@ -113,6 +139,8 @@ export function stageShot(name, game) {
     game.inventory.select(3);
   } else if (name === 'dusk') {
     // Golden dusk: built camp, ghost preview, craft in hand, wisp inbound.
+    // v3: panels OPEN; the build ghost sits next to the glowing Kiln Hearth
+    // by the upgraded spiked Bramble Stakes under warm sunset light.
     game.dayTime = 0.52;
     game.night = 1;
     game.weather.setKind('clear');
@@ -121,14 +149,19 @@ export function stageShot(name, game) {
     pl.equip('hands');
     brazierAt(game, -4, -2);
     game.building.setBuildMode(true, 'brazier');
+    game.building.stageGhost(CONFIG.campX + 3.5, CONFIG.campZ + 2);
     game.creatures.spawn('wisp', 8, -5);
     game.world.spawnPickup('resin', 1.5, 5, 1);
+    game.effects.embers(CONFIG.campX, game.world.heightAt(CONFIG.campX, CONFIG.campZ) + 1, CONFIG.campZ, 6);
     setInv(game, { timber: 7, flint: 4, resin: 3, berry: 5 });
   } else if (name === 'cook') {
     // Night at the hearth: cooking berries, torch lit, threat at the edge.
+    // v3: panels CLOSED so the torch, the Cooked! popup and the edge threat
+    // chevrons read cleanly inside the playable area.
     game.dayTime = 0.7;
     game.night = 2;
     game.weather.setKind('clear');
+    document.getElementById('craft-strip').classList.add('collapsed');
     pl.pos.set(0, 0, 3);
     pl.hp = 88; pl.hunger = 40;
     pl.equip('torch');
@@ -143,6 +176,12 @@ export function stageShot(name, game) {
   } else {
     return stageShot('day', game);
   }
+
+  // v3: prime the weather so a still frame shows it at full strength
+  // (the loop never runs in staging, so intensity would sit at 0 and the
+  // rain/ripples would never appear).
+  if (game.weather.state.kind === 'drizzle') game.weather.state.intensity = 0.75;
+  for (let i = 0; i < 24; i += 1) game.weather.update(0.016, game);
 
   // Let the light, fog and HUD settle on the staged state, then frame it.
   game.lighting.update(game.dayTime, game.weather, game);

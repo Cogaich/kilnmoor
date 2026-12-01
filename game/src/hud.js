@@ -4,7 +4,7 @@
 // build strips, edge threat chevrons, title and game-over screens, toasts.
 
 import { ITEMS, RECIPES, BUILDINGS } from './config.js';
-import { phaseName, isNight } from './palette.js';
+import { isNight } from './palette.js';
 
 function drawIcon(canvas, id) {
   const g = canvas.getContext('2d');
@@ -101,6 +101,15 @@ export function createHUD(state, callbacks) {
   }
 
   $('play-btn').addEventListener('click', () => callbacks.start());
+
+  // --- hotkey pills: shown when the side panels are closed ---
+  const craftPill = $('pill-craft'), buildPill = $('pill-build');
+  if (craftPill) craftPill.addEventListener('click', () => {
+    hud.craftStrip.classList.toggle('collapsed');
+  });
+  if (buildPill) buildPill.addEventListener('click', () => {
+    state.building.setBuildMode(!state.building.buildMode);
+  });
   $('restart-btn').addEventListener('click', () => callbacks.restart());
   $('mute-btn').addEventListener('click', (e) => {
     const m = !state.audio.isMuted();
@@ -190,8 +199,9 @@ export function createHUD(state, callbacks) {
     hud.hungerText.textContent = `HUNGER ${Math.ceil(p.hunger)}`;
     hud.warmthFill.style.width = `${Math.round(p.warmth * 100)}%`;
     hud.warmthText.textContent = p.warmth > 0.6 ? 'WARM' : p.warmth > 0.25 ? 'CHILLY' : 'FREEZING';
-    hud.phaseText.textContent = phaseName(state.dayTime).toUpperCase();
-    hud.nightText.textContent = `NIGHT ${state.night}`;
+    // Day/night counter: one label — DAY 1 at Day/Dusk, NIGHT 1/2 at Night.
+    hud.phaseText.textContent = isNight(state.dayTime) ? `NIGHT ${state.night}` : `DAY ${state.day}`;
+    hud.nightText.style.display = 'none';
     hud.weatherBadge.textContent = state.weather.state.kind === 'clear' ? 'CLEAR MIST' : state.weather.state.kind === 'drizzle' ? 'MOOR DRIZZLE' : 'ASH SQUALL';
     drawDial();
 
@@ -212,6 +222,10 @@ export function createHUD(state, callbacks) {
     for (const [id, b] of Object.entries(buildBtns)) {
       b.classList.toggle('disabled', !state.inventory.has(BUILDINGS[id].cost));
     }
+    // Hotkey pills: [C] when the craft strip is collapsed, [B] when the
+    // build strip is closed — so the player knows the panels exist.
+    if (craftPill) craftPill.style.display = hud.craftStrip.classList.contains('collapsed') ? 'block' : 'none';
+    if (buildPill) buildPill.style.display = state.building.buildMode ? 'none' : 'block';
     // Screens.
     if (state.screen !== lastScreen) {
       hud.titleScreen.style.display = state.screen === 'title' ? 'flex' : 'none';

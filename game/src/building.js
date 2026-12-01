@@ -34,6 +34,13 @@ export function createBuilding(scene, state) {
     if (ghost) ghost.visible = on;
     state.hud.setBuildMode(on, selected);
   }
+  /** Position the build ghost for a staged screenshot (no mouse in staging). */
+  function stageGhost(x, z) {
+    ghostPos.x = x; ghostPos.z = z;
+    ghost.position.set(x, state.world.heightAt(x, z), z);
+    ghost.visible = true;
+    ghostMat.color.setHex(0x3ddc5a);
+  }
   function cycleSelection(dir) {
     const i = ORDER.indexOf(selected);
     selected = ORDER[(i + dir + ORDER.length) % ORDER.length];
@@ -159,6 +166,34 @@ export function createBuilding(scene, state) {
         s.mesh.userData.fire.scale.y = 1 + Math.sin(game.time * 9 + s.x) * 0.12;
         s.mesh.userData.fireIn.scale.y = 1 + Math.sin(game.time * 12 + s.z) * 0.18;
       }
+      // Firelight halo, fuel arc, ember sparks (lit hearths/braziers).
+      const ud = s.mesh.userData;
+      const near = Math.hypot(s.x - game.player.pos.x, s.z - game.player.pos.z) < 9;
+      if (ud.halo) {
+        const flick = 0.55 + 0.18 * Math.sin(game.time * 7 + s.x * 2) * Math.sin(game.time * 4.3 + s.z);
+        ud.halo.material.opacity = s.lit ? flick : 0;
+        ud.halo.visible = s.lit;
+      }
+      if (ud.fuelRing) {
+        const show = s.lit && near;
+        ud.fuelRing.visible = show;
+        ud.fuelBg.visible = show;
+        if (show) {
+          const frac = Math.max(0, Math.min(1, s.fuel / s.maxFuel));
+          if (Math.abs(frac - (s._ringFrac ?? -1)) > 0.05) {
+            s._ringFrac = frac;
+            ud.fuelRing.geometry.dispose();
+            ud.fuelRing.geometry = new THREE.TorusGeometry(ud.fuelRadius, ud.fuelTube, 6, 32, Math.max(0.001, frac * Math.PI * 2));
+          }
+        }
+      }
+      if (s.lit) {
+        s.emberT = (s.emberT || 0) + dt;
+        if (s.emberT > 0.6) {
+          s.emberT = 0;
+          state.effects.embers(s.x, state.world.heightAt(s.x, s.z) + 1, s.z, 3);
+        }
+      }
     }
     // Build-mode keys.
     if (input.consume('KeyB')) setBuildMode(!buildMode);
@@ -182,5 +217,5 @@ export function createBuilding(scene, state) {
     }
   }
 
-  return { structures, setBuildMode, cycleSelection, place, placeAt, placeStarterCamp, refuel, damageStructure, update, get buildMode() { return buildMode; }, get selected() { return selected; } };
+  return { structures, setBuildMode, stageGhost, cycleSelection, place, placeAt, placeStarterCamp, refuel, damageStructure, update, get buildMode() { return buildMode; }, get selected() { return selected; } };
 }

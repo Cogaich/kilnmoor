@@ -20,7 +20,7 @@
   <!-- top-right: day/night dial + weather -->
   <div id="top-right">
     <canvas id="dial-canvas" width="64" height="64"></canvas>
-    <div id="dial-text"><div id="phase-text">DAY</div><div id="night-text">NIGHT 1</div><div id="weather-badge">CLEAR MIST</div></div>
+    <div id="dial-text"><div id="phase-text">DAY 1</div><div id="night-text"></div><div id="weather-badge">CLEAR MIST</div></div>
     <button id="mute-btn" type="button">SOUND ON</button>
   </div>
 
@@ -32,6 +32,12 @@
 
   <!-- bottom-left: building -->
   <div id="build-strip"><div class="strip-head">BUILD &nbsp;<span class="key-hint">B</span></div></div>
+
+  <!-- hotkey pills (shown when the side panels are closed) -->
+  <div id="panel-pills">
+    <button id="pill-craft" class="hotkey-pill" type="button">[C] Craft</button>
+    <button id="pill-build" class="hotkey-pill" type="button">[B] Build</button>
+  </div>
 
   <div id="chevrons"></div>
   <div id="toast"></div>

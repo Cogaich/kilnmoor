@@ -31,67 +31,98 @@ function octa(r, color, x = 0, y = 0, z = 0) {
   m.position.set(x, y, z); m.castShadow = true; return m;
 }
 
-/** The explorer: layered cape, brass-trimmed hood, tool held in the right hand. */
+/** Soft radial-gradient disc texture (center colour -> transparent edge).
+ *  Shared by firelight halos, camp dirt and soft bog puddles. */
+export function makeRadialTexture(inner, outer) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(1, outer);
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+/** The explorer: wide cloaked shoulders, angled hood, flowing cape tail,
+ *  leather/brass backpack, visible arms, larger held tools. Reads as an
+ *  explorer from the 3/4 camera, not a dark pot. */
 export function buildPlayer() {
   const g = new THREE.Group();
-  const body = cyl(0.34, 0.46, 0.95, 8, 0x3a5a66, 0, 0.75, 0);       // slate-teal cloak
-  const chest = box(0.5, 0.34, 0.3, 0x4a6a76, 0, 0.95, 0.06);          // tunic
-  const hood = cone(0.34, 0.55, 8, 0x3a5a66, 0, 1.45, 0);              // hood
-  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 6, 10), lam(0xc88a4b));
-  trim.rotation.x = Math.PI / 2; trim.position.set(0, 1.22, 0); trim.castShadow = true;
-  const face = sph(0.16, 0x1a1a22, 0, 1.32, 0.14, 1, 1, 0.7);          // shadowed face
-  const cape = box(0.56, 0.9, 0.08, 0x24383f, 0, 0.72, -0.3);          // cape panel
-  cape.rotation.x = 0.12;
-  const armL = cyl(0.09, 0.08, 0.5, 6, 0x2e4a56, -0.32, 0.95, 0.1);
-  armL.rotation.z = 0.5;
+  const body = cyl(0.4, 0.5, 0.95, 8, 0x3a5a66, 0, 0.75, 0);        // slate-teal cloak
+  const shoulders = box(0.78, 0.22, 0.42, 0x3a5a66, 0, 1.18, 0);     // wide shoulder bar
+  const chest = box(0.52, 0.36, 0.32, 0x4a6a76, 0, 0.95, 0.06);       // tunic
+  const hood = cone(0.36, 0.6, 8, 0x3a5a66, 0, 1.48, 0.06);           // hood
+  hood.rotation.x = 0.28;                                              // angled toward aim
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 6, 10), lam(0xc88a4b));
+  trim.rotation.x = Math.PI / 2 - 0.28; trim.position.set(0, 1.24, 0.1); trim.castShadow = true;
+  const face = sph(0.17, 0x1a1a22, 0, 1.34, 0.16, 1, 1, 0.7);          // shadowed face
+  const cape = box(0.6, 1.0, 0.07, 0x24383f, 0, 0.7, -0.32);           // cape panel
+  cape.rotation.x = 0.22;
+  const capeTail = box(0.44, 0.55, 0.06, 0x1e3038, 0, 0.32, -0.48);   // flowing rear tail
+  capeTail.rotation.x = 0.5;
+  const pack = box(0.34, 0.42, 0.16, 0x6a4a2a, 0, 1.0, -0.34);        // leather backpack
+  const packTrim = box(0.36, 0.06, 0.17, 0xc88a4b, 0, 1.12, -0.34);   // brass strap
+  const packRoll = cyl(0.09, 0.09, 0.36, 6, 0x8a6a42, 0, 1.26, -0.34);
+  packRoll.rotation.z = Math.PI / 2;
+  const armL = cyl(0.1, 0.09, 0.55, 6, 0x2e4a56, -0.42, 0.95, 0.12);
+  armL.rotation.z = 0.55;
   const armR = new THREE.Group();                                       // right arm + tool mount
-  armR.position.set(0.32, 1.05, 0.12);
-  const armMesh = cyl(0.09, 0.08, 0.5, 6, 0x2e4a56, 0, -0.12, 0);
-  armMesh.rotation.z = -0.7;
+  armR.position.set(0.42, 1.05, 0.14);
+  const armMesh = cyl(0.1, 0.09, 0.55, 6, 0x2e4a56, 0, -0.14, 0);
+  armMesh.rotation.z = -0.75;
   armR.add(armMesh);
   const toolMount = new THREE.Group();
-  toolMount.position.set(0.12, -0.32, 0.12);
+  toolMount.position.set(0.14, -0.36, 0.14);
   armR.add(toolMount);
-  const legL = cyl(0.11, 0.1, 0.42, 6, 0x1e2a30, -0.16, 0.21, 0);
-  const legR = cyl(0.11, 0.1, 0.42, 6, 0x1e2a30, 0.16, 0.21, 0);
-  g.add(body, chest, hood, trim, face, cape, armL, armR, legL, legR);
+  const legL = cyl(0.12, 0.11, 0.42, 6, 0x1e2a30, -0.17, 0.21, 0);
+  const legR = cyl(0.12, 0.11, 0.42, 6, 0x1e2a30, 0.17, 0.21, 0);
+  g.add(body, shoulders, chest, hood, trim, face, cape, capeTail, pack, packTrim, packRoll, armL, armR, legL, legR);
   g.userData = { body, hood, cape, armR, toolMount, legL, legR, mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
 }
 
-/** Attach a tool mesh to the player's hand mount (hatchet / torch / spear / hands). */
+/** Attach a tool mesh to the player's hand mount (hatchet / torch / spear / hands).
+ *  v3: tools slightly larger so they read in the 3/4 frame. */
 export function buildTool(kind) {
   const g = new THREE.Group();
   if (kind === 'hatchet') {
-    const handle = cyl(0.035, 0.035, 0.55, 6, 0x6a4a2a, 0, 0, 0);
-    const head = box(0.22, 0.14, 0.05, 0x9aa8b4, 0.1, 0.24, 0);
+    const handle = cyl(0.04, 0.04, 0.65, 6, 0x6a4a2a, 0, 0, 0);
+    const head = box(0.28, 0.18, 0.06, 0x9aa8b4, 0.12, 0.28, 0);
     g.add(handle, head);
   } else if (kind === 'torch') {
-    const handle = cyl(0.04, 0.05, 0.4, 6, 0x5a3a22, 0, -0.05, 0);
-    const wrap = cyl(0.07, 0.05, 0.16, 6, 0x3a2a1a, 0, 0.2, 0);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 7), glow(0xffb942, 2.2));
-    flame.position.set(0, 0.42, 0); flame.castShadow = true;
+    const handle = cyl(0.045, 0.055, 0.5, 6, 0x5a3a22, 0, -0.05, 0);
+    const wrap = cyl(0.08, 0.06, 0.18, 6, 0x3a2a1a, 0, 0.22, 0);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 7), glow(0xffb942, 2.2));
+    flame.position.set(0, 0.5, 0); flame.castShadow = true;
     g.add(handle, wrap, flame);
     g.userData.flame = flame;
   } else if (kind === 'spear') {
-    const shaft = cyl(0.03, 0.03, 1.15, 6, 0x7a5a34, 0, 0.1, 0);
-    const tip = cone(0.06, 0.3, 6, 0x9aa8b4, 0, 0.78, 0);
+    const shaft = cyl(0.035, 0.035, 1.3, 6, 0x7a5a34, 0, 0.1, 0);
+    const tip = cone(0.07, 0.36, 6, 0x9aa8b4, 0, 0.88, 0);
     g.add(shaft, tip);
   }
   return g;
 }
 
-/** Copper-bark birch: pale trunk, copper canopy, faceted. */
+/** Copper-bark birch: tall slender pale silver-copper trunk, dark bark
+ *  stripes, and 2-3 layered ANGLED low-poly canopy clusters (copper-gold
+ *  & russet) — reads as a tree from the 3/4 camera, not a round mushroom. */
 export function buildBirch() {
   const g = new THREE.Group();
-  const trunk = cyl(0.14, 0.2, 1.9, 7, 0xd9a86c, 0, 0.95, 0);
-  const band1 = cyl(0.155, 0.155, 0.08, 7, 0x8a6a42, 0, 0.7, 0);
-  const band2 = cyl(0.145, 0.145, 0.08, 7, 0x8a6a42, 0, 1.25, 0);
-  const c1 = sph(0.85, 0xc98a4b, 0, 2.35, 0, 1, 0.62, 1);
-  const c2 = sph(0.6, 0xd9a05a, 0.55, 2.0, 0.2, 1, 0.6, 1);
-  const c3 = sph(0.55, 0xb87a3e, -0.5, 2.05, -0.15, 1, 0.6, 1);
-  g.add(trunk, band1, band2, c1, c2, c3);
+  const trunk = cyl(0.11, 0.17, 2.6, 7, 0xd9c9a8, 0, 1.3, 0);
+  for (const y of [0.55, 1.05, 1.55, 2.05]) {
+    const r = 0.17 - (y / 2.6) * 0.06;
+    g.add(cyl(r + 0.012, r + 0.012, 0.07, 7, 0x4a3a28, 0, y, 0));
+  }
+  const c1 = cone(0.95, 1.5, 6, 0xc98a4b, 0, 3.1, 0);
+  c1.rotation.z = 0.18; c1.rotation.x = -0.1;
+  const c2 = cone(0.7, 1.1, 6, 0xd9a05a, 0.55, 2.75, 0.25);
+  c2.rotation.z = -0.35; c2.rotation.x = 0.15;
+  const c3 = cone(0.62, 1.0, 6, 0xa85a2e, -0.5, 2.8, -0.2);
+  c3.rotation.z = 0.3; c3.rotation.x = 0.2;
+  g.add(trunk, c1, c2, c3);
   g.userData = { canopy: c1, mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
@@ -143,7 +174,9 @@ export function buildShrub() {
   return g;
 }
 
-/** Kiln Hearth: stone ring, fire cone, spit and pot. */
+/** Kiln Hearth: stone ring, fire cone, spit and pot, plus a warm firelight
+ *  halo on the ground and a diegetic fuel-level arc (driven by building.js:
+ *  arc length = fuel fraction, shown when the player is near). */
 export function buildHearth() {
   const g = new THREE.Group();
   for (let i = 0; i < 8; i += 1) {
@@ -158,30 +191,54 @@ export function buildHearth() {
   const spit = cyl(0.04, 0.04, 1.5, 6, 0x3a2a1a, 0, 0.85, 0);
   spit.rotation.z = Math.PI / 2;
   const pot = cyl(0.22, 0.16, 0.3, 8, 0x1e1e24, 0.3, 0.62, 0.2);
-  g.add(bed, fire, fireIn, spit, pot);
-  g.userData = { fire, fireIn, mats: [] };
+  // Warm firelight halo pooling on the ground around the hearth.
+  const halo = new THREE.Mesh(
+    new THREE.CircleGeometry(2.4, 24),
+    new THREE.MeshBasicMaterial({ map: makeRadialTexture('rgba(255,150,60,0.55)', 'rgba(255,150,60,0)'), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.07, 0);
+  // Fuel level: faint full ring + ember arc (arc length = fuel fraction).
+  const fuelBg = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15, 0.05, 6, 32),
+    new THREE.MeshBasicMaterial({ color: 0x2e2a1a, transparent: true, opacity: 0.5 }),
+  );
+  fuelBg.rotation.x = -Math.PI / 2; fuelBg.position.set(0, 0.09, 0);
+  const fuelRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15, 0.07, 6, 32, Math.PI * 2),
+    new THREE.MeshBasicMaterial({ color: 0xff8a2f, transparent: true, opacity: 0.9 }),
+  );
+  fuelRing.rotation.x = -Math.PI / 2; fuelRing.position.set(0, 0.09, 0);
+  g.add(bed, fire, fireIn, spit, pot, halo, fuelBg, fuelRing);
+  g.userData = { fire, fireIn, halo, fuelRing, fuelBg, fuelRadius: 1.15, fuelTube: 0.07, mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
 }
 
-/** Bramble Stake: three sharpened spikes bound with rope. */
+/** Bramble Stake: an angled wooden spike barricade — 4 thick sharpened
+ *  timber stakes leaning outward, bound with dark cord, flint-tipped
+ *  points. Reads unmistakably as a fortification. */
 export function buildStake() {
   const g = new THREE.Group();
-  for (const [x, z, tilt] of [[0, 0, 0], [0.35, 0.2, 0.35], [-0.3, 0.25, -0.3]]) {
-    const s = cone(0.09, 1.15, 6, 0x6a4a2a, x, 0.55, z);
-    s.rotation.z = tilt; s.rotation.x = tilt * 0.6;
-    g.add(s);
+  for (const [x, z, rz, rx] of [[0, 0, 0.32, 0.1], [0.55, 0.3, -0.3, -0.28], [-0.5, 0.35, 0.38, -0.2], [0.1, -0.55, 0.05, 0.4]]) {
+    const sg = new THREE.Group();
+    sg.position.set(x, 0, z);
+    sg.rotation.z = rz; sg.rotation.x = rx;
+    sg.add(cyl(0.13, 0.16, 1.7, 6, 0x6a4a2a, 0, 0.85, 0));
+    sg.add(cone(0.09, 0.35, 5, 0x8b98a8, 0, 1.82, 0)); // flint tip
+    g.add(sg);
   }
-  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 10), lam(0x8a6a42));
-  rope.rotation.x = Math.PI / 2; rope.position.set(0, 0.5, 0); rope.castShadow = true;
-  const thorn = cone(0.05, 0.3, 5, 0x2e2a1a, 0.2, 0.9, 0.1);
-  g.add(rope, thorn);
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 6, 12), lam(0x2e2a1a));
+  rope.rotation.x = Math.PI / 2; rope.position.set(0, 0.75, 0); rope.castShadow = true;
+  const rope2 = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 12), lam(0x2e2a1a));
+  rope2.rotation.x = Math.PI / 2; rope2.position.set(0, 1.15, 0); rope2.castShadow = true;
+  g.add(rope, rope2);
   g.userData = { mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
 }
 
-/** Resin Brazier: stone pedestal, brass bowl, ember glow. */
+/** Resin Brazier: stone pedestal, brass bowl, ember glow, plus a warm
+ *  firelight halo and a diegetic fuel arc (like the hearth, smaller). */
 export function buildBrazier() {
   const g = new THREE.Group();
   g.add(cyl(0.3, 0.42, 0.9, 8, 0x4a5560, 0, 0.45, 0));
@@ -189,8 +246,23 @@ export function buildBrazier() {
   bowl.position.set(0, 1.0, 0); bowl.castShadow = true;
   const ember = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), glow(0xff8a2f, 2.2));
   ember.position.set(0, 1.08, 0); ember.scale.y = 0.5;
-  g.add(bowl, ember);
-  g.userData = { ember, mats: [] };
+  const halo = new THREE.Mesh(
+    new THREE.CircleGeometry(1.6, 24),
+    new THREE.MeshBasicMaterial({ map: makeRadialTexture('rgba(255,150,60,0.5)', 'rgba(255,150,60,0)'), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.06, 0);
+  const fuelBg = new THREE.Mesh(
+    new THREE.TorusGeometry(0.85, 0.045, 6, 28),
+    new THREE.MeshBasicMaterial({ color: 0x2e2a1a, transparent: true, opacity: 0.5 }),
+  );
+  fuelBg.rotation.x = -Math.PI / 2; fuelBg.position.set(0, 0.08, 0);
+  const fuelRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.85, 0.06, 6, 28, Math.PI * 2),
+    new THREE.MeshBasicMaterial({ color: 0xff8a2f, transparent: true, opacity: 0.9 }),
+  );
+  fuelRing.rotation.x = -Math.PI / 2; fuelRing.position.set(0, 0.08, 0);
+  g.add(bowl, ember, halo, fuelBg, fuelRing);
+  g.userData = { ember, halo, fuelRing, fuelBg, fuelRadius: 0.85, fuelTube: 0.06, mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
 }
@@ -239,7 +311,9 @@ export function buildMirestalker() {
   return g;
 }
 
-/** Basalt Hulk: broad mossy-stone brute, pulsing violet core crystal. */
+/** Basalt Hulk: broad mossy-stone brute, pulsing violet core crystal, and
+ *  glowing violet fissure accents along shoulders/arms so it never blends
+ *  into static basalt rocks. */
 export function buildHulk() {
   const g = new THREE.Group();
   const torso = box(1.15, 1.1, 0.9, 0x4a5560, 0, 1.0, 0);
@@ -255,7 +329,19 @@ export function buildHulk() {
   const moss1 = sph(0.3, 0x5a7d4a, 0.3, 1.45, 0.45, 1, 0.4, 1);
   const moss2 = sph(0.25, 0x5a7d4a, -0.3, 0.7, -0.4, 1, 0.4, 1);
   g.add(torso, shoulderL, shoulderR, head, core, armL, armR, legL, legR, moss1, moss2);
-  g.userData = { core, armL, armR, mats: [] };
+  // Glowing violet fissures: shoulder tops, arm outers, torso front.
+  const fissures = [];
+  function addFissure(w, h, d, x, y, z) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glow(0xa855f7, 2.0));
+    m.position.set(x, y, z); m.castShadow = true;
+    g.add(m); fissures.push(m.material);
+  }
+  addFissure(0.5, 0.07, 0.09, -0.05, 1.76, 0.62);   // left shoulder top
+  addFissure(0.5, 0.07, 0.09, -0.05, 1.76, -0.62);  // right shoulder top
+  addFissure(0.07, 0.6, 0.09, 0.1, 0.9, 1.06);      // left arm outer
+  addFissure(0.07, 0.6, 0.09, 0.1, 0.9, -1.06);     // right arm outer
+  addFissure(0.07, 0.5, 0.09, 0.58, 1.45, 0.3);     // torso front upper
+  g.userData = { core, armL, armR, fissures, mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;
 }
@@ -299,6 +385,29 @@ export function buildMushroom() {
   const cap = sph(0.2, 0xd97706, 0, 0.34, 0, 1, 0.55, 1);
   const dot = sph(0.05, 0xf5f1e8, 0.08, 0.42, 0.1, 1, 0.5, 1);
   g.add(stem, cap, dot);
+  g.userData = { mats: [] };
+  g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
+  return g;
+}
+
+/** Fallen birch twig: a pale twig lying on the moor. Decor only. */
+export function buildTwig() {
+  const g = new THREE.Group();
+  const t = cyl(0.035, 0.045, 0.8, 5, 0xd9c9a8, 0, 0.05, 0);
+  t.rotation.z = Math.PI / 2;
+  const t2 = cyl(0.02, 0.03, 0.35, 5, 0xc9b898, 0.2, 0.08, 0.1);
+  t2.rotation.z = Math.PI / 2 - 0.5;
+  g.add(t, t2);
+  g.userData = { mats: [] };
+  g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
+  return g;
+}
+
+/** Small flat mossy stone: a low rounded slab. Decor only. */
+export function buildStoneFlat() {
+  const g = new THREE.Group();
+  g.add(sph(0.42, 0x5a6a58, 0, 0.08, 0, 1, 0.3, 1));
+  g.add(sph(0.3, 0x5a7d4a, 0.08, 0.14, 0.05, 1, 0.25, 1));
   g.userData = { mats: [] };
   g.traverse((o) => { if (o.isMesh) g.userData.mats.push(o.material); });
   return g;

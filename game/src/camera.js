@@ -1,6 +1,7 @@
 // KILNMOOR — angled 3D top-down camera rig. One job: the view. ~50 degree
-// pitch, smooth follow with velocity + cursor look-ahead, automatic zoom-out
-// at dusk/night so danger enters the frame early, and micro screen-shake.
+// three-quarter pitch (v3: cinematic, was ~62 degree steep top-down), smooth
+// follow with velocity + cursor look-ahead, automatic zoom-out at dusk/night
+// so danger enters the frame early, and micro screen-shake.
 
 import { darknessAt } from './palette.js';
 import { CONFIG } from './config.js';
@@ -27,10 +28,12 @@ export function createCamera() {
     target.z += ((p.z + state.player.vel.z * 0.32 + lz) - target.z) * Math.min(1, dt * 4.5);
     target.y = state.world.heightAt(target.x, target.z);
 
-    // ~50 degree pitch; distance grows at dusk/night (zoom-out for warning).
+    // ~49-50 degree pitch (height/back = 1.0/0.84, same slant distance as
+    // the old 62 degree rig so framing scale is unchanged); distance grows
+    // at dusk/night (zoom-out for warning).
     const dist = CONFIG.cameraDist * (1 + dark * 0.22);
-    const height = dist * 1.15;
-    const back = dist * 0.62;
+    const height = dist * 1.0;
+    const back = dist * 0.84;
     desired.set(target.x, target.y + height, target.z + back);
     camera.position.lerp(desired, Math.min(1, dt * 3.2));
 
@@ -62,8 +65,9 @@ export function createCamera() {
     const dark = darknessAt(state.dayTime);
     // v2: staged shots used to sit at 21 (actors tiny in frame); snap to the
     // same framing the live game uses so a shot is what the player sees.
+    // v3: same ~50 degree pitch as the live rig.
     const dist = CONFIG.cameraDist * (1 + dark * 0.22);
-    camera.position.set(p.x, target.y + dist * 1.15, p.z + dist * 0.62);
+    camera.position.set(p.x, target.y + dist * 1.0, p.z + dist * 0.84);
     camera.lookAt(p.x, target.y + 0.4, p.z);
   }
 

@@ -175,6 +175,9 @@ export function createCreatures(scene, state) {
         if (c.mesh.userData.core) {
           const pulse = 1.6 + Math.sin(state.time * 4 + c.pos.x) * 0.7;
           c.mesh.userData.core.material.emissiveIntensity = pulse;
+          if (c.mesh.userData.fissures) {
+            for (const m of c.mesh.userData.fissures) m.emissiveIntensity = pulse * 0.9;
+          }
         }
       } else if (c.kind === 'wisp') {
         // Drift to the nearest lit hearth/brazier and drain it.

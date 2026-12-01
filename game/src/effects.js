@@ -36,25 +36,35 @@ export function createEffects(scene, getCamera) {
     for (let i = 0; i < n; i += 1) spawnParticle(x, y, z, 0xff8a2f, 2.2, 0.8, -0.4);
   }
 
-  // Telegraph rings: expanding ground rings (Hulk slam warning).
+  // Telegraph rings: expanding ground rings (Hulk slam warning) with a
+  // pulsing translucent fill under the crisp outer ring.
   const rings = [];
   for (let i = 0; i < 6; i += 1) {
     const m = new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1, 28),
+      new THREE.RingGeometry(0.82, 1, 28),
       new THREE.MeshBasicMaterial({ color: 0xff5a2f, transparent: true, opacity: 0, side: THREE.DoubleSide }),
     );
     m.rotation.x = -Math.PI / 2;
     m.visible = false;
     scene.add(m);
-    rings.push({ mesh: m, t: 1, maxR: 3, dur: 1 });
+    const fill = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff5a2f, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    fill.rotation.x = -Math.PI / 2;
+    fill.visible = false;
+    scene.add(fill);
+    rings.push({ mesh: m, fill, t: 1, maxR: 3, dur: 1 });
   }
   function ring(x, z, y, color, maxR, dur) {
     const r = rings.find((q) => q.t >= 1);
     if (!r) return null;
     r.t = 0; r.maxR = maxR; r.dur = dur;
-    r.mesh.visible = true;
+    r.mesh.visible = true; r.fill.visible = true;
     r.mesh.material.color.setHex(color);
+    r.fill.material.color.setHex(color);
     r.mesh.position.set(x, y + 0.1, z);
+    r.fill.position.set(x, y + 0.08, z);
     return r;
   }
 
@@ -103,11 +113,13 @@ export function createEffects(scene, getCamera) {
     }
     // Rings.
     for (const r of rings) {
-      if (r.t >= 1) { r.mesh.visible = false; continue; }
+      if (r.t >= 1) { r.mesh.visible = false; r.fill.visible = false; continue; }
       r.t += dt / r.dur;
       const f = Math.min(1, r.t);
       r.mesh.scale.setScalar(0.4 + f * r.maxR);
       r.mesh.material.opacity = 0.85 * (1 - f) + 0.1;
+      r.fill.scale.setScalar(0.4 + f * r.maxR);
+      r.fill.material.opacity = (0.3 + 0.12 * Math.sin(game.time * 9)) * (1 - f * 0.6);
     }
     // Flash restore.
     for (let i = flashing.length - 1; i >= 0; i -= 1) {

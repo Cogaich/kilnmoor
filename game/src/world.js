@@ -4,18 +4,67 @@
 
 import { CONFIG, NODES } from './config.js';
 import { mulberry32, makeFbm } from './random.js';
-import { buildBirch, buildBasalt, buildVent, buildShrub, buildPickup, buildTuft, buildMushroom } from './meshes.js';
+import { buildBirch, buildBasalt, buildVent, buildShrub, buildPickup, buildTuft, buildMushroom, buildTwig, buildStoneFlat, makeRadialTexture } from './meshes.js';
 
 const BUILDERS = { birch: buildBirch, basalt: buildBasalt, vent: buildVent, shrub: buildShrub };
 const NODE_RADIUS = { birch: 0.9, basalt: 1.1, vent: 1.0, shrub: 0.7 };
 
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+function sstep(a, b, x) { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+function lerp(a, b, f) { return a + (b - a) * f; }
+
 function biomeColor(h, n, out) {
   // h: terrain height -1..1, n: biome noise -1..1. Returns [r,g,b] 0..1.
-  if (h < -0.35) { out[0] = 0.16; out[1] = 0.22; out[2] = 0.2; return out; }       // wet bog floor
-  if (n > 0.45) { out[0] = 0.32; out[1] = 0.36; out[2] = 0.38; return out; }      // basalt slabs
-  if (n > 0.15) { out[0] = 0.42; out[1] = 0.5; out[2] = 0.3; return out; }        // mossy turf
-  if (n < -0.4) { out[0] = 0.55; out[1] = 0.42; out[2] = 0.2; return out; }       // dry ochre moor
-  out[0] = 0.5; out[1] = 0.52; out[2] = 0.3; return out;                          // mixed grass
+  // v3: smooth blends between biomes (no hard thresholds) so the ground
+  // never shows jagged flat tan polygons.
+  let r = 0.5, g = 0.52, b = 0.3; // mixed grass
+  let w = sstep(-0.35, -0.6, h);  // wet bog floor (low ground)
+  r = lerp(r, 0.16, w); g = lerp(g, 0.22, w); b = lerp(b, 0.2, w);
+  w = sstep(0.15, 0.45, n);       // mossy turf
+  r = lerp(r, 0.42, w); g = lerp(g, 0.5, w); b = lerp(b, 0.3, w);
+  w = sstep(0.45, 0.65, n);       // basalt slabs
+  r = lerp(r, 0.32, w); g = lerp(g, 0.36, w); b = lerp(b, 0.38, w);
+  w = sstep(-0.4, -0.6, n);       // dry ochre moor
+  r = lerp(r, 0.55, w); g = lerp(g, 0.42, w); b = lerp(b, 0.2, w);
+  out[0] = r; out[1] = g; out[2] = b;
+  return out;
+}
+
+/** Procedural ground texture: layered moorland turf grain, damp mossy
+ *  patches, pebble speckles, soft organic variation. Seeded + tileable
+ *  (wrap-around blotches) so the 8x8 repeat has no visible seam. */
+function makeGroundTexture(seed) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, 512, 512);
+  const trng = mulberry32(seed + 4242);
+  for (let i = 0; i < 90; i += 1) {
+    const x = trng() * 512, y = trng() * 512, r = 8 + trng() * 26;
+    const green = trng() > 0.5;
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+      const grad = g.createRadialGradient(x + ox, y + oy, 1, x + ox, y + oy, r);
+      grad.addColorStop(0, green ? 'rgba(90,125,74,0.10)' : 'rgba(176,141,62,0.09)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  for (let i = 0; i < 2600; i += 1) {
+    const x = trng() * 512, y = trng() * 512, v = trng();
+    g.fillStyle = v > 0.6 ? `rgba(60,60,60,${0.05 + trng() * 0.12})` : v > 0.3 ? `rgba(120,110,90,${0.05 + trng() * 0.12})` : `rgba(255,255,255,${0.04 + trng() * 0.08})`;
+    const s = 1 + trng() * 2.2;
+    g.fillRect(x, y, s, s);
+  }
+  for (let i = 0; i < 5000; i += 1) {
+    g.fillStyle = `rgba(40,40,40,${0.03 + trng() * 0.05})`;
+    g.fillRect(trng() * 512, trng() * 512, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 export function createWorld(scene, seed) {
@@ -48,11 +97,12 @@ export function createWorld(scene, seed) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: makeGroundTexture(seed), vertexColors: true, flatShading: true }));
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // --- bog pools: shallow glowing discs sunk into the low ground ---
+  // --- bog pools: shallow glowing discs with soft mossy edges ---
+  const poolTex = makeRadialTexture('rgba(38,92,88,0.95)', 'rgba(38,92,88,0)');
   const pools = [];
   for (let i = 0; i < 7; i += 1) {
     const a = rng() * Math.PI * 2, d = 8 + rng() * (R - 16);
@@ -60,13 +110,43 @@ export function createWorld(scene, seed) {
     const r = 2.2 + rng() * 2.4;
     const pool = new THREE.Mesh(
       new THREE.CircleGeometry(r, 14),
-      new THREE.MeshLambertMaterial({ color: 0x2e6a66, emissive: 0xd97706, emissiveIntensity: 0.25, transparent: true, opacity: 0.85 }),
+      new THREE.MeshLambertMaterial({ map: poolTex, emissive: 0xd97706, emissiveIntensity: 0.12, transparent: true, opacity: 0.9 }),
     );
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(x, heightAt(x, z) + 0.06, z);
     pool.receiveShadow = true;
     scene.add(pool);
     pools.push(pool);
+  }
+
+  // --- camp floor: soft organically blended dirt around the Kiln Hearth,
+  // stepping stones, and small glossy bog puddles with soft mossy edges ---
+  const dirtTex = makeRadialTexture('rgba(122,90,52,0.85)', 'rgba(122,90,52,0)');
+  const dirt = new THREE.Mesh(
+    new THREE.CircleGeometry(4.6, 24),
+    new THREE.MeshLambertMaterial({ map: dirtTex, transparent: true, opacity: 0.9, depthWrite: false }),
+  );
+  dirt.rotation.x = -Math.PI / 2;
+  dirt.position.set(CONFIG.campX, heightAt(CONFIG.campX, CONFIG.campZ) + 0.05, CONFIG.campZ);
+  dirt.receiveShadow = true;
+  scene.add(dirt);
+  for (const [dx, dz, s] of [[2.6, 1.4, 1.1], [-2.2, 2.4, 0.9], [1.2, -2.8, 1.0], [-2.8, -1.6, 0.8], [3.4, -0.8, 0.9]]) {
+    const stone = buildStoneFlat();
+    stone.position.set(CONFIG.campX + dx, heightAt(CONFIG.campX + dx, CONFIG.campZ + dz) + 0.02, CONFIG.campZ + dz);
+    stone.rotation.y = rng() * Math.PI * 2;
+    stone.scale.setScalar(s);
+    scene.add(stone);
+  }
+  for (const [dx, dz, r] of [[5.5, 3.0, 1.6], [-5.0, 4.5, 1.3], [6.0, -3.5, 1.4]]) {
+    const puddle = new THREE.Mesh(
+      new THREE.CircleGeometry(r, 14),
+      new THREE.MeshLambertMaterial({ map: poolTex, emissive: 0x2e6a66, emissiveIntensity: 0.35, transparent: true, opacity: 0.9 }),
+    );
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(CONFIG.campX + dx, heightAt(CONFIG.campX + dx, CONFIG.campZ + dz) + 0.06, CONFIG.campZ + dz);
+    puddle.receiveShadow = true;
+    scene.add(puddle);
+    pools.push(puddle);
   }
 
   // --- harvestable nodes ---
@@ -130,8 +210,10 @@ export function createWorld(scene, seed) {
       placed += 1;
     }
   }
-  scatterDecor(buildTuft, 26, 4.5, 18);
-  scatterDecor(buildMushroom, 10, 5, 17);
+  scatterDecor(buildTuft, 40, 4.5, 18);
+  scatterDecor(buildMushroom, 14, 5, 17);
+  scatterDecor(buildTwig, 14, 4.5, 18);
+  scatterDecor(buildStoneFlat, 12, 4.5, 18);
 
   // --- pickups ---
   const pickups = [];
